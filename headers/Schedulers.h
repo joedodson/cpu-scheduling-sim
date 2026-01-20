@@ -41,6 +41,7 @@ public:
     void srtf();
     void rr();
     void pp();
+    void pr();
 };
 
 #endif //LAB2_SCHEDULER_H

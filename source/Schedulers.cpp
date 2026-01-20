@@ -52,6 +52,9 @@ void Scheduler::execute() {
             case 3:
                 pp();
                 break;
+            case 4:
+                pr();
+                break;
             default:
                 break;
         }
@@ -124,6 +127,15 @@ void Scheduler::pp() {
     //only -1 if couldn't find a pcb to schedule, happens if cpu is already working on lowest priority
     if(low_index >= 0){
         next_pcb_index = low_index;
+        dispatcher->interrupt();
+    }
+}
+
+//preemptive random
+void Scheduler::pr() {
+    if(cpu->isidle() || timer <= 0){
+        next_pcb_index = rand() % ready_queue->size();
+        timer = timeq;
         dispatcher->interrupt();
     }
 }
