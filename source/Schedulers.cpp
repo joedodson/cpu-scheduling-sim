@@ -1,8 +1,12 @@
 #include "../headers/Schedulers.h"
+#include <cstdlib>
+#include <ctime>
 
 Scheduler::Scheduler() {
     next_pcb_index = -1;
     ready_queue = NULL;
+    last_pp_scheduled_index = -1;
+    srand(time(NULL));
 }
 
 //constructor for non-RR algs
@@ -12,6 +16,8 @@ Scheduler::Scheduler(DList<PCB> *rq, CPU *cp, int alg){
     dispatcher = NULL;
     next_pcb_index = -1;
     algorithm = alg;
+    last_pp_scheduled_index = -1;
+    srand(time(NULL));
 }
 
 //constructor for RR alg
@@ -22,6 +28,8 @@ Scheduler::Scheduler(DList<PCB> *rq, CPU *cp, int alg, int tq){
     next_pcb_index = -1;
     algorithm = alg;
     timeq = timer = tq;
+    last_pp_scheduled_index = -1;
+    srand(time(NULL));
 }
 
 //dispatcher needed to be set after construction since they mutually include each other
@@ -53,6 +61,9 @@ void Scheduler::execute() {
                 pp();
                 break;
             case 4:
+                ppwrr();
+                break;
+            case 5:
                 pr();
                 break;
             default:
@@ -128,6 +139,80 @@ void Scheduler::pp() {
     if(low_index >= 0){
         next_pcb_index = low_index;
         dispatcher->interrupt();
+    }
+}
+
+void Scheduler::ppwrr() {
+    int current_prio = -1; //-1 for no running process
+    int current_index = -1; // not used
+
+    // If CPU is not idle, get current priority of the running process
+    if (!cpu->isidle()) {
+        current_prio = cpu->getpcb()->priority;
+    }
+
+    // Find the highest priority process in the ready queue
+    int highest_prio_in_queue = -1;
+    if (ready_queue->size() > 0) {
+        highest_prio_in_queue = ready_queue->gethead()->priority;
+        for (int i = 1; i < ready_queue->size(); ++i) {
+            if (ready_queue->getindex(i)->priority < highest_prio_in_queue) {
+                highest_prio_in_queue = ready_queue->getindex(i)->priority;
+            }
+        }
+    }
+
+    // Determine the overall highest priority( compare both running process and highest processes in the queue )
+    int overall_highest_prio = -1;
+    if (current_prio != -1 && highest_prio_in_queue != -1) {
+        if (current_prio < highest_prio_in_queue) {
+            overall_highest_prio = current_prio;
+        } else {
+            overall_highest_prio = highest_prio_in_queue;
+        }
+    } else if (current_prio != -1) {
+        overall_highest_prio = current_prio;
+    } else if (highest_prio_in_queue != -1) {
+        overall_highest_prio = highest_prio_in_queue;
+    }
+
+    // Case 1: CPU is idle or a higher priority process arrived then CONTEXT SWITCH OUT -> TO THE FRIST PROCESS WITH THE HIGHEST PRIORITY FOUND IN THE READY QUEUE
+    if (cpu->isidle() || (overall_highest_prio != -1 && current_prio > overall_highest_prio)) {
+        // Find the first process with the overall highest priority
+        for (int i = 0; i < ready_queue->size(); ++i) {
+            if (ready_queue->getindex(i)->priority == overall_highest_prio) {
+                next_pcb_index = i;
+                last_pp_scheduled_index = i; // Update last scheduled index
+                dispatcher->interrupt();
+                timer = timeq; // Reset timer for new process
+                return;
+            }
+        }
+    }
+
+    // Case 2: Round Robin for same priority processes
+    if (!cpu->isidle() && current_prio == overall_highest_prio) {
+        // Check if time quantum has expired
+        if (timer <= 0) {
+            timer = timeq; // Reset timer
+            // Find the next process with the same highest priority in a Round Robin fashion
+            int start_index = (last_pp_scheduled_index) % ready_queue->size();
+            bool found_next = false;
+            for (int i = 0; i < ready_queue->size(); ++i) {
+                int index_to_check = (start_index + i) % ready_queue->size();
+                if (ready_queue->getindex(index_to_check)->priority == overall_highest_prio) {
+                    next_pcb_index = index_to_check;
+                    last_pp_scheduled_index = index_to_check;
+                    dispatcher->interrupt();
+                    found_next = true;
+                    return;
+                }
+            }
+            // If no other same-priority process found, continue with current process (no preemption)
+            if (!found_next) {
+                timer = timeq; // Reset timer if no switch
+            }
+        }
     }
 }
 

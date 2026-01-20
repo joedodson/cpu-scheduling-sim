@@ -30,6 +30,7 @@ private:
     Dispatcher *dispatcher;
     int algorithm;
     float timeq, timer; //time quantum, timer to keep track of when to interrupt dispatcher
+    int last_pp_scheduled_index; // Tracks the last scheduled process index for PP with same-priority RR
 public:
     Scheduler();
     Scheduler(DList<PCB> *rq, CPU *cp, int alg);
@@ -41,6 +42,7 @@ public:
     void srtf();
     void rr();
     void pp();
+    void ppwrr();
     void pr();
 };
 

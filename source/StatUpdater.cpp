@@ -51,6 +51,9 @@ void StatUpdater::print() {
             alg = "Preemptive Priority";
             break;
         case 4:
+            alg = "Preemptive Random with Round Robin";
+            break;
+        case 5:
             alg = "Preemptive Random";
             break;
     }
